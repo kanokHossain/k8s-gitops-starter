@@ -1,0 +1,67 @@
+# Default values for rag-db. Requires the CloudNativePG operator (and its CRDs) in the cluster.
+# Comments starting with "# --" are rendered into README.md in helm-docs format.
+
+# -- Cluster name. Defaults to the release name. CloudNativePG derives `<name>-rw` (Service) and `<name>-app` (Secret) from it.
+clusterName: ""
+
+# -- Number of PostgreSQL instances: one primary plus `instances - 1` streaming replicas.
+instances: 1
+
+# -- PostgreSQL image. CloudNativePG `standard` images include pgvector; `minimal` images do not.
+imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
+
+# -- `unsupervised` lets the operator switch over and restart the primary during updates; `supervised` waits for you.
+primaryUpdateStrategy: unsupervised
+
+# -- Create the operator-managed PodDisruptionBudgets. Turn off for single-instance clusters so node drains are not blocked.
+enablePDB: false
+
+bootstrap:
+  # -- Application database created by initdb.
+  database: app
+  # -- Owner of the application database. CloudNativePG stores its credentials in `<name>-app`.
+  owner: app
+  # -- SQL run as superuser in the application database after initdb. pgvector must be created here because the app user is not a superuser.
+  postInitApplicationSQL:
+    - CREATE EXTENSION IF NOT EXISTS vector;
+
+storage:
+  # -- PVC size for PGDATA.
+  size: 1Gi
+  # -- StorageClass. Empty uses the cluster default.
+  storageClass: ""
+
+walStorage:
+  # -- Put WAL on its own volume.
+  enabled: false
+  # -- PVC size for WAL.
+  size: 1Gi
+  # -- StorageClass for WAL. Empty uses the cluster default.
+  storageClass: ""
+
+# -- Resources for each PostgreSQL pod.
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+# -- PostgreSQL configuration parameters (`postgresql.conf`).
+parameters:
+  max_connections: "100"
+  shared_buffers: 128MB
+
+affinity:
+  # -- Spread instances with pod anti-affinity.
+  enablePodAntiAffinity: true
+  # -- Topology key for anti-affinity.
+  topologyKey: kubernetes.io/hostname
+  # -- `preferred` or `required`.
+  podAntiAffinityType: preferred
+
+podMonitor:
+  # -- Create a PodMonitor for the instance metrics endpoint (port 9187). Requires the Prometheus Operator CRDs.
+  enabled: false
+  # -- Extra labels for the PodMonitor.
+  labels: {}

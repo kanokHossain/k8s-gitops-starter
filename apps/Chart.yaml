@@ -1,0 +1,9 @@
+apiVersion: v2
+name: apps
+description: App-of-apps for k8s-gitops-starter. Renders one Argo CD Application per platform component and for rag-app.
+type: application
+version: 0.1.0
+home: https://github.com/kanokHossain/k8s-gitops-starter
+maintainers:
+  - name: Kanok Hossain
+    url: https://github.com/kanokHossain

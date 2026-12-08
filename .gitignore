@@ -1,0 +1,19 @@
+# Rendered manifests (make template)
+rendered/
+
+# Helm
+charts/*/charts/
+charts/*/Chart.lock
+*.tgz
+
+# Local overrides and secrets
+*.local.yaml
+.env
+*.pem
+*.key
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store

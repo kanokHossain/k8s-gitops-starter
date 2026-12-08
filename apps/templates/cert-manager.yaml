@@ -1,0 +1,17 @@
+{{- with .Values.certManager }}
+{{- if .enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  {{- include "apps.metadata" (dict "root" $ "name" "cert-manager" "wave" .syncWave) | nindent 2 }}
+spec:
+  project: {{ $.Values.project }}
+  source:
+    {{- include "apps.chartSource" (dict "name" "cert-manager" "component" .) | nindent 4 }}
+  destination:
+    server: {{ $.Values.destinationServer }}
+    namespace: {{ .namespace }}
+  syncPolicy:
+    {{- include "apps.syncPolicy" (dict "root" $ "options" (list "ServerSideApply=true")) | nindent 4 }}
+{{- end }}
+{{- end }}

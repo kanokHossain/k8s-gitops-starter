@@ -1,0 +1,31 @@
+# rag-db values for production (merged over charts/rag-db/values.yaml).
+# One primary and two synchronous-capable replicas, each on a different node.
+instances: 3
+enablePDB: true
+
+storage:
+  size: 20Gi
+  storageClass: ""
+
+walStorage:
+  enabled: true
+  size: 5Gi
+
+resources:
+  requests:
+    cpu: 500m
+    memory: 1Gi
+  limits:
+    memory: 2Gi
+
+parameters:
+  max_connections: "200"
+  shared_buffers: 256MB
+
+affinity:
+  enablePodAntiAffinity: true
+  topologyKey: kubernetes.io/hostname
+  podAntiAffinityType: required
+
+podMonitor:
+  enabled: true

@@ -1,0 +1,11 @@
+CloudNativePG Cluster "{{ include "rag-db.name" . }}" ({{ .Values.instances }} instance{{ if gt (int .Values.instances) 1 }}s{{ end }}) in namespace "{{ .Release.Namespace }}".
+
+  Read-write Service:  {{ include "rag-db.name" . }}-rw
+  Read-only Service:   {{ include "rag-db.name" . }}-ro
+  App credentials:     secret/{{ include "rag-db.name" . }}-app (keys: username, password, uri, ...)
+
+Check status:
+  kubectl -n {{ .Release.Namespace }} get cluster {{ include "rag-db.name" . }}
+
+Confirm pgvector:
+  kubectl -n {{ .Release.Namespace }} exec {{ include "rag-db.name" . }}-1 -c postgres -- psql -d {{ .Values.bootstrap.database }} -c '\dx vector'

@@ -1,0 +1,31 @@
+# Root Application ("app of apps") for the prod environment.
+# It renders apps/ with envs/prod/apps.yaml, which creates one Application per component.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/kanokHossain/k8s-gitops-starter.git
+    targetRevision: main
+    path: apps
+    helm:
+      valueFiles:
+        - ../envs/prod/apps.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 5m

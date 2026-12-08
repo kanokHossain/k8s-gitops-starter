@@ -1,0 +1,35 @@
+# rag-app values for the local kind cluster (merged over charts/rag-app/values.yaml).
+replicaCount: 1
+
+image:
+  repository: ghcr.io/kanokhossain/rag-starter-kit
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+config:
+  # Offline provider: deterministic embeddings, no API key, no network calls.
+  provider: fake
+
+database:
+  enabled: true
+  host: rag-db-rw
+  existingSecret: rag-db-app
+
+ingress:
+  enabled: true
+  className: nginx
+  hosts:
+    - host: rag.localtest.me
+      paths:
+        - path: /
+          pathType: Prefix
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 192Mi
+  limits:
+    memory: 512Mi
+
+grafanaDashboard:
+  enabled: true

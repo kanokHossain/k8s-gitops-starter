@@ -1,0 +1,60 @@
+# rag-app values for production (merged over charts/rag-app/values.yaml).
+image:
+  repository: ghcr.io/kanokhossain/rag-starter-kit
+  # Pin an immutable tag (or digest) per release; Argo CD deploys whatever is committed here.
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+
+config:
+  provider: openai
+  chatModel: gpt-4o-mini
+  embedModel: text-embedding-3-small
+  embedDim: 1536
+
+# Create this Secret before syncing (or with External Secrets / Sealed Secrets):
+#   kubectl -n rag create secret generic rag-app-model --from-literal=api-key=...
+apiKey:
+  existingSecret: rag-app-model
+  key: api-key
+
+database:
+  enabled: true
+  host: rag-db-rw
+  existingSecret: rag-db-app
+  sslMode: require
+
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    # Requires a ClusterIssuer with this name (see README, "Deploying to a real cluster").
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+  hosts:
+    - host: rag.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: rag-app-tls
+      hosts:
+        - rag.example.com
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    memory: 1Gi
+
+grafanaDashboard:
+  enabled: true

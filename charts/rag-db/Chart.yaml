@@ -1,0 +1,17 @@
+apiVersion: v2
+name: rag-db
+description: CloudNativePG Cluster for rag-app, with the pgvector extension created at bootstrap.
+type: application
+version: 0.1.0
+appVersion: "18"
+kubeVersion: ">=1.29.0-0"
+home: https://github.com/kanokHossain/k8s-gitops-starter
+sources:
+  - https://github.com/kanokHossain/k8s-gitops-starter
+keywords:
+  - postgresql
+  - pgvector
+  - cloudnative-pg
+maintainers:
+  - name: Kanok Hossain
+    url: https://github.com/kanokHossain

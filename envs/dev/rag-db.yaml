@@ -1,0 +1,17 @@
+# rag-db values for the local kind cluster (merged over charts/rag-db/values.yaml).
+instances: 1
+# A single instance cannot be evicted safely, so no PDB (it would block node drains).
+enablePDB: false
+
+storage:
+  size: 1Gi
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+podMonitor:
+  enabled: true

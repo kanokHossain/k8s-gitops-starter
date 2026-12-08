@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  HELM_VERSION: v4.2.0
+  KUBECONFORM_VERSION: v0.7.0
+  # CRD schemas (Argo CD, CloudNativePG, Prometheus Operator, cert-manager) from the datree CRDs-catalog.
+  CRD_SCHEMAS: https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json
+
+jobs:
+  yamllint:
+    name: yamllint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install yamllint==1.38.0
+      - run: yamllint --strict .
+
+  shellcheck:
+    name: shellcheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck scripts
+        run: shellcheck -x -S warning scripts/*.sh
+
+  helm:
+    name: helm lint, template, kubeconform
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: azure/setup-helm@v4
+        with:
+          version: ${{ env.HELM_VERSION }}
+
+      - name: Install kubeconform
+        run: |
+          curl -sSLo /tmp/kubeconform.tar.gz \
+            "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz"
+          tar -xzf /tmp/kubeconform.tar.gz -C /tmp kubeconform
+          sudo install /tmp/kubeconform /usr/local/bin/kubeconform
+          kubeconform -v
+
+      - name: Check dashboard JSON
+        run: python3 -m json.tool charts/rag-app/dashboards/rag-app.json > /dev/null
+
+      - name: helm lint
+        run: |
+          set -euo pipefail
+          helm lint --strict apps
+          helm lint --strict apps -f envs/dev/apps.yaml
+          helm lint --strict apps -f envs/prod/apps.yaml
+          helm lint --strict charts/rag-db -f envs/dev/rag-db.yaml
+          helm lint --strict charts/rag-db -f envs/prod/rag-db.yaml
+          helm lint --strict charts/rag-app
+          helm lint --strict charts/rag-app -f envs/dev/rag-app.yaml
+          helm lint --strict charts/rag-app -f envs/prod/rag-app.yaml
+          helm lint --strict charts/rag-app -f charts/rag-app/ci/full-values.yaml
+
+      - name: helm template (dev and prod)
+        run: |
+          set -euo pipefail
+          for env in dev prod; do
+            mkdir -p "rendered/$env"
+            helm template root apps -f "envs/$env/apps.yaml" > "rendered/$env/apps.yaml"
+            helm template rag-db charts/rag-db -n rag -f "envs/$env/rag-db.yaml" > "rendered/$env/rag-db.yaml"
+            helm template rag-app charts/rag-app -n rag -f "envs/$env/rag-app.yaml" > "rendered/$env/rag-app.yaml"
+          done
+          mkdir -p rendered/ci
+          helm template rag-app charts/rag-app -n rag -f charts/rag-app/ci/full-values.yaml > rendered/ci/rag-app.yaml
+          cp bootstrap/root-*.yaml rendered/ci/
+          find rendered -type f | sort
+
+      - name: Policy checks on rendered manifests
+        run: |
+          pip install pyyaml
+          python3 scripts/check-rendered.py rendered
+
+      - name: kubeconform
+        run: |
+          kubeconform -strict -summary -output text \
+            -schema-location default \
+            -schema-location "$CRD_SCHEMAS" \
+            rendered/

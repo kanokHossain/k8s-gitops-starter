@@ -1,0 +1,224 @@
+# Default values for rag-app.
+# Comments starting with "# --" are rendered into README.md in helm-docs format.
+
+# -- Number of pods when `autoscaling.enabled` is false.
+replicaCount: 1
+
+image:
+  # -- Container image repository. No public image is published yet; see the repository README to build and load one.
+  repository: ghcr.io/kanokhossain/rag-starter-kit
+  # -- Image tag. Defaults to the chart `appVersion` when empty.
+  tag: ""
+  # -- Image pull policy. `IfNotPresent` lets kind use an image loaded with `kind load docker-image`.
+  pullPolicy: IfNotPresent
+
+# -- Secrets for pulling the image from a private registry, e.g. `[{name: ghcr-pull}]`.
+imagePullSecrets: []
+# -- Override the chart name used in resource names.
+nameOverride: ""
+# -- Override the full resource name.
+fullnameOverride: ""
+
+serviceAccount:
+  # -- Create a dedicated ServiceAccount.
+  create: true
+  # -- Mount the ServiceAccount token. The app does not call the Kubernetes API, so this is off.
+  automount: false
+  # -- Annotations for the ServiceAccount, e.g. an IAM role for IRSA or EKS Pod Identity.
+  annotations: {}
+  # -- ServiceAccount name. Generated from the full name when empty.
+  name: ""
+
+# -- Extra annotations for the pod template.
+podAnnotations: {}
+# -- Extra labels for the pod template.
+podLabels: {}
+
+# -- Pod-level security context. The upstream image runs as UID 10001.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+# -- Container-level security context. The root filesystem is read-only; `/tmp` is an emptyDir.
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  runAsNonRoot: true
+  capabilities:
+    drop:
+      - ALL
+
+# -- Port the application listens on inside the container.
+containerPort: 8000
+
+service:
+  # -- Service type.
+  type: ClusterIP
+  # -- Service port.
+  port: 80
+
+ingress:
+  # -- Create an Ingress.
+  enabled: false
+  # -- IngressClass name.
+  className: nginx
+  # -- Ingress annotations, e.g. `cert-manager.io/cluster-issuer`.
+  annotations: {}
+  # -- Hosts and paths routed to the Service.
+  hosts:
+    - host: rag.localtest.me
+      paths:
+        - path: /
+          pathType: Prefix
+  # -- TLS configuration, e.g. `[{secretName: rag-app-tls, hosts: [rag.example.com]}]`.
+  tls: []
+
+# -- CPU and memory requests and limits. No CPU limit by default to avoid throttling; set one if your cluster policy requires it.
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+# -- Startup probe. `/health` also counts stored chunks, so it needs the database.
+startupProbe:
+  httpGet:
+    path: /health
+    port: http
+  periodSeconds: 5
+  timeoutSeconds: 3
+  failureThreshold: 30
+
+# -- Readiness probe. Takes the pod out of the Service when the app or its database is unhealthy.
+readinessProbe:
+  httpGet:
+    path: /health
+    port: http
+  periodSeconds: 10
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+# -- Liveness probe. A TCP check, so a database outage does not restart every pod.
+livenessProbe:
+  tcpSocket:
+    port: http
+  periodSeconds: 20
+  timeoutSeconds: 3
+  failureThreshold: 3
+
+# -- Seconds Kubernetes waits for a graceful shutdown.
+terminationGracePeriodSeconds: 30
+
+# -- Size limit of the `/tmp` emptyDir (used for upload spooling).
+tmpSizeLimit: 128Mi
+
+autoscaling:
+  # -- Create a HorizontalPodAutoscaler. Replaces `replicaCount`.
+  enabled: false
+  # -- Minimum replicas.
+  minReplicas: 2
+  # -- Maximum replicas.
+  maxReplicas: 6
+  # -- Target average CPU utilization (percent of requests).
+  targetCPUUtilizationPercentage: 70
+  # -- Target average memory utilization (percent of requests). Unset to disable.
+  targetMemoryUtilizationPercentage: null
+
+podDisruptionBudget:
+  # -- Create a PodDisruptionBudget. Only useful with two or more replicas.
+  enabled: false
+  # -- Minimum available pods. Ignored when `maxUnavailable` is set.
+  minAvailable: 1
+  # -- Maximum unavailable pods.
+  maxUnavailable: null
+
+topologySpread:
+  # -- Spread pods across zones and nodes.
+  enabled: true
+  # -- Maximum allowed skew.
+  maxSkew: 1
+  # -- `ScheduleAnyway` keeps single-node clusters working; use `DoNotSchedule` for strict spreading.
+  whenUnsatisfiable: ScheduleAnyway
+  # -- Topology keys to spread over.
+  topologyKeys:
+    - topology.kubernetes.io/zone
+    - kubernetes.io/hostname
+
+# -- Node selector.
+nodeSelector: {}
+# -- Tolerations.
+tolerations: []
+# -- Affinity rules.
+affinity: {}
+# -- Priority class name.
+priorityClassName: ""
+
+# Application settings. Rendered into a ConfigMap as RAG_* environment variables.
+config:
+  # -- `RAG_PROVIDER`: `fake` runs offline with deterministic embeddings; `openai` calls any OpenAI-compatible API.
+  provider: fake
+  # -- `RAG_BASE_URL`. Left unset when empty, so the app default applies.
+  baseUrl: ""
+  # -- `RAG_CHAT_MODEL`. Left unset when empty.
+  chatModel: ""
+  # -- `RAG_EMBED_MODEL`. Left unset when empty.
+  embedModel: ""
+  # -- `RAG_EMBED_DIM`. Must match the embedding model. Left unset when null.
+  embedDim: null
+  # -- Extra non-secret variables added to the ConfigMap, e.g. `{RAG_TOP_K: "6"}`.
+  extra: {}
+
+database:
+  # -- Use Postgres (`RAG_STORE=pgvector`). When false the app uses the in-memory store and nothing is persisted.
+  enabled: true
+  # -- Database host. `rag-db-rw` is the read-write Service that CloudNativePG creates for a Cluster named `rag-db`.
+  host: rag-db-rw
+  # -- Database port.
+  port: 5432
+  # -- Database name.
+  name: app
+  # -- Database user.
+  user: app
+  # -- libpq `sslmode`. CloudNativePG serves TLS by default.
+  sslMode: require
+  # -- Secret holding the database password. CloudNativePG generates `<cluster>-app`.
+  existingSecret: rag-db-app
+  # -- Key in `existingSecret` with the password. Exposed to the app as `PGPASSWORD`.
+  passwordKey: password
+
+apiKey:
+  # -- Secret holding the model API key. Leave empty for the `fake` provider.
+  existingSecret: ""
+  # -- Key in `existingSecret` with the API key. Exposed to the app as `RAG_API_KEY`.
+  key: api-key
+
+# -- Extra environment variables (full EnvVar objects).
+extraEnv: []
+# -- Extra `envFrom` sources.
+extraEnvFrom: []
+
+serviceMonitor:
+  # -- Create a Prometheus Operator ServiceMonitor. rag-starter-kit does not expose `/metrics` yet, so keep this off until it does.
+  enabled: false
+  # -- Metrics path.
+  path: /metrics
+  # -- Scrape interval.
+  interval: 30s
+  # -- Scrape timeout.
+  scrapeTimeout: 10s
+  # -- Extra labels, e.g. to match a Prometheus `serviceMonitorSelector`.
+  labels: {}
+
+grafanaDashboard:
+  # -- Ship the Grafana dashboard as a ConfigMap picked up by the Grafana sidecar.
+  enabled: false
+  # -- Labels the Grafana sidecar looks for.
+  labels:
+    grafana_dashboard: "1"
+  # -- Annotations, e.g. `grafana_folder` when the sidecar uses folder annotations.
+  annotations: {}

@@ -1,0 +1,18 @@
+{{- with .Values.cloudnativePg }}
+{{- if .enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  {{- include "apps.metadata" (dict "root" $ "name" "cloudnative-pg" "wave" .syncWave) | nindent 2 }}
+spec:
+  project: {{ $.Values.project }}
+  source:
+    {{- include "apps.chartSource" (dict "name" "cnpg" "component" .) | nindent 4 }}
+  destination:
+    server: {{ $.Values.destinationServer }}
+    namespace: {{ .namespace }}
+  syncPolicy:
+    {{- /* CNPG CRDs exceed the client-side apply annotation size limit. */}}
+    {{- include "apps.syncPolicy" (dict "root" $ "options" (list "ServerSideApply=true")) | nindent 4 }}
+{{- end }}
+{{- end }}

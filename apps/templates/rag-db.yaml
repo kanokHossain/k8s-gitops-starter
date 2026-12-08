@@ -1,0 +1,23 @@
+{{- with .Values.ragDb }}
+{{- if .enabled }}
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  {{- include "apps.metadata" (dict "root" $ "name" "rag-db" "wave" .syncWave) | nindent 2 }}
+spec:
+  project: {{ $.Values.project }}
+  source:
+    repoURL: {{ $.Values.repoURL }}
+    targetRevision: {{ $.Values.targetRevision }}
+    path: {{ .path }}
+    helm:
+      releaseName: rag-db
+      valueFiles:
+        - ../../envs/{{ $.Values.env }}/rag-db.yaml
+  destination:
+    server: {{ $.Values.destinationServer }}
+    namespace: {{ .namespace }}
+  syncPolicy:
+    {{- include "apps.syncPolicy" (dict "root" $ "options" (list "SkipDryRunOnMissingResource=true")) | nindent 4 }}
+{{- end }}
+{{- end }}

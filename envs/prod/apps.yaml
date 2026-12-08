@@ -1,0 +1,63 @@
+# App-of-apps values for a production cluster (merged over apps/values.yaml).
+env: prod
+# Pin production to a release tag or commit instead of a moving branch, e.g. v0.1.0.
+targetRevision: main
+
+kubePrometheusStack:
+  values:
+    prometheus:
+      prometheusSpec:
+        replicas: 2
+        retention: 15d
+        resources:
+          requests:
+            cpu: 500m
+            memory: 2Gi
+        storageSpec:
+          volumeClaimTemplate:
+            spec:
+              accessModes: ["ReadWriteOnce"]
+              resources:
+                requests:
+                  storage: 50Gi
+    alertmanager:
+      alertmanagerSpec:
+        replicas: 2
+    grafana:
+      persistence:
+        enabled: true
+        size: 10Gi
+
+ingressNginx:
+  values:
+    controller:
+      autoscaling:
+        enabled: true
+        minReplicas: 2
+        maxReplicas: 6
+      resources:
+        requests:
+          cpu: 200m
+          memory: 256Mi
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: ingress-nginx
+              app.kubernetes.io/component: controller
+      service:
+        type: LoadBalancer
+        # On EKS with the AWS Load Balancer Controller, for example:
+        # annotations:
+        #   service.beta.kubernetes.io/aws-load-balancer-type: external
+        #   service.beta.kubernetes.io/aws-load-balancer-nlb-target-type: ip
+        #   service.beta.kubernetes.io/aws-load-balancer-scheme: internet-facing
+
+certManager:
+  enabled: true
+
+cloudnativePg:
+  values:
+    replicaCount: 2

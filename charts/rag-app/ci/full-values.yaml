@@ -1,0 +1,48 @@
+# Turns on every optional resource so CI renders and validates all templates.
+replicaCount: 2
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 4
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+ingress:
+  enabled: true
+  className: nginx
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-staging
+  hosts:
+    - host: rag.ci.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls:
+    - secretName: rag-ci-tls
+      hosts:
+        - rag.ci.example.com
+config:
+  provider: openai
+  baseUrl: http://ollama.ollama.svc:11434/v1
+  chatModel: llama3.1
+  embedModel: nomic-embed-text
+  embedDim: 768
+  extra:
+    RAG_TOP_K: 6
+apiKey:
+  existingSecret: rag-app-model
+  key: api-key
+extraEnv:
+  - name: LOG_LEVEL
+    value: info
+serviceAccount:
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::123456789012:role/rag-app
+serviceMonitor:
+  enabled: true
+grafanaDashboard:
+  enabled: true
+  annotations:
+    grafana_folder: rag

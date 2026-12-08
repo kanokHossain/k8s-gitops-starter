@@ -1,0 +1,48 @@
+# App-of-apps values for the local kind cluster (merged over apps/values.yaml).
+env: dev
+
+kubePrometheusStack:
+  values:
+    alertmanager:
+      enabled: false
+    # kind binds these control-plane components to localhost, so their targets would always be down.
+    kubeEtcd:
+      enabled: false
+    kubeControllerManager:
+      enabled: false
+    kubeScheduler:
+      enabled: false
+    kubeProxy:
+      enabled: false
+    prometheus:
+      prometheusSpec:
+        retention: 2d
+        resources:
+          requests:
+            cpu: 100m
+            memory: 512Mi
+
+ingressNginx:
+  values:
+    controller:
+      replicaCount: 1
+      # kind maps host ports 8088/8443 to the node's 80/443 (scripts/kind-config.yaml).
+      hostPort:
+        enabled: true
+      service:
+        type: NodePort
+      nodeSelector:
+        ingress-ready: "true"
+      publishService:
+        enabled: false
+      extraArgs:
+        publish-status-address: localhost
+      # With hostPort and one node the old pod must stop before the new one can bind the ports.
+      updateStrategy:
+        type: RollingUpdate
+        rollingUpdate:
+          maxSurge: 0
+          maxUnavailable: 1
+
+certManager:
+  enabled: false

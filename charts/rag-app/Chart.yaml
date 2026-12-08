@@ -1,0 +1,19 @@
+apiVersion: v2
+name: rag-app
+description: Helm chart for rag-starter-kit, a FastAPI retrieval-augmented generation service backed by Postgres and pgvector.
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+kubeVersion: ">=1.29.0-0"
+home: https://github.com/kanokHossain/k8s-gitops-starter
+sources:
+  - https://github.com/kanokHossain/k8s-gitops-starter
+  - https://github.com/kanokHossain/rag-starter-kit
+keywords:
+  - rag
+  - fastapi
+  - pgvector
+  - llm
+maintainers:
+  - name: Kanok Hossain
+    url: https://github.com/kanokHossain

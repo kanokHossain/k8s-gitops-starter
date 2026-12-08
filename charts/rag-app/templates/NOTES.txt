@@ -1,0 +1,25 @@
+rag-app {{ include "rag-app.imageTag" . }} is deployed as "{{ include "rag-app.fullname" . }}" in namespace "{{ .Release.Namespace }}".
+
+Store: {{ if .Values.database.enabled }}pgvector at {{ .Values.database.host }}:{{ .Values.database.port }}/{{ .Values.database.name }} (password from secret "{{ .Values.database.existingSecret }}"){{ else }}in-memory (data is lost on restart){{ end }}
+Provider: {{ .Values.config.provider }}
+
+Check the rollout:
+  kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "rag-app.fullname" . }}
+
+{{- if .Values.ingress.enabled }}
+
+Ingress hosts:
+{{- range .Values.ingress.hosts }}
+  http{{ if $.Values.ingress.tls }}s{{ end }}://{{ .host }}/health
+{{- end }}
+{{- else }}
+
+Reach the API locally:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "rag-app.fullname" . }} 8000:{{ .Values.service.port }}
+  curl http://127.0.0.1:8000/health
+{{- end }}
+{{- if and (eq .Values.config.provider "openai") (not .Values.apiKey.existingSecret) }}
+
+WARNING: config.provider is "openai" but apiKey.existingSecret is empty. Calls to the model API will fail
+unless the endpoint needs no key (for example a local Ollama server).
+{{- end }}

@@ -1,0 +1,118 @@
+# Values for the app-of-apps chart. Per-environment overrides live in envs/<env>/apps.yaml.
+
+# -- Environment name. Selects envs/<env>/rag-app.yaml and envs/<env>/rag-db.yaml.
+env: dev
+
+# -- Git repository Argo CD reads. Change this when you fork the repository.
+repoURL: https://github.com/kanokHossain/k8s-gitops-starter.git
+# -- Git revision (branch, tag or commit) for the in-repo charts.
+targetRevision: main
+
+# -- Namespace where Argo CD runs and where Application objects are created.
+argocdNamespace: argocd
+# -- Argo CD project for all Applications.
+project: default
+# -- Destination cluster API server.
+destinationServer: https://kubernetes.default.svc
+
+# -- Sync policy shared by every child Application.
+syncPolicy:
+  automated:
+    prune: true
+    selfHeal: true
+  retry:
+    limit: 10
+    backoff:
+      duration: 10s
+      factor: 2
+      maxDuration: 5m
+
+# Sync waves: 0 = monitoring CRDs and stack, 1 = ingress, certificates and the Postgres operator,
+# 2 = the database, 3 = the application. The root Application waits for each wave to be Healthy.
+
+kubePrometheusStack:
+  enabled: true
+  syncWave: "0"
+  namespace: monitoring
+  repoURL: https://prometheus-community.github.io/helm-charts
+  chart: kube-prometheus-stack
+  version: 94.6.0
+  values:
+    crds:
+      enabled: true
+    grafana:
+      # The admin password comes from a Secret you create (scripts/argocd.sh does it for kind).
+      # A chart-generated random password would change on every Argo CD render and never settle.
+      admin:
+        existingSecret: grafana-admin
+        userKey: admin-user
+        passwordKey: admin-password
+      sidecar:
+        dashboards:
+          enabled: true
+          label: grafana_dashboard
+          labelValue: "1"
+          searchNamespace: ALL
+    prometheus:
+      prometheusSpec:
+        # Select ServiceMonitors/PodMonitors from every namespace and release, not only this chart's.
+        serviceMonitorSelectorNilUsesHelmValues: false
+        podMonitorSelectorNilUsesHelmValues: false
+        ruleSelectorNilUsesHelmValues: false
+        probeSelectorNilUsesHelmValues: false
+
+ingressNginx:
+  enabled: true
+  syncWave: "1"
+  namespace: ingress-nginx
+  repoURL: https://kubernetes.github.io/ingress-nginx
+  chart: ingress-nginx
+  version: 4.15.1
+  values:
+    controller:
+      metrics:
+        enabled: true
+        serviceMonitor:
+          enabled: true
+          # Keep the Ingress's own namespace in the "namespace" label (the dashboard filters on it).
+          honorLabels: true
+
+certManager:
+  enabled: false
+  syncWave: "1"
+  namespace: cert-manager
+  repoURL: https://charts.jetstack.io
+  chart: cert-manager
+  version: v1.21.3
+  values:
+    crds:
+      enabled: true
+    prometheus:
+      enabled: true
+      servicemonitor:
+        enabled: true
+
+cloudnativePg:
+  enabled: true
+  syncWave: "1"
+  namespace: cnpg-system
+  repoURL: https://cloudnative-pg.github.io/charts
+  chart: cloudnative-pg
+  version: 0.29.2
+  values:
+    crds:
+      create: true
+    monitoring:
+      podMonitorEnabled: true
+
+ragDb:
+  enabled: true
+  syncWave: "2"
+  namespace: rag
+  path: charts/rag-db
+
+ragApp:
+  enabled: true
+  syncWave: "3"
+  namespace: rag
+  path: charts/rag-app

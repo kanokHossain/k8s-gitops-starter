@@ -1,0 +1,29 @@
+# Values for the Argo CD Helm chart (argo/argo-cd), installed by scripts/argocd.sh.
+# Chart version is pinned in the Makefile (ARGOCD_CHART_VERSION).
+
+configs:
+  params:
+    # TLS is terminated outside Argo CD (kubectl port-forward locally, an Ingress in production),
+    # so the server speaks plain HTTP inside the cluster.
+    server.insecure: true
+  cm:
+    # Argo CD does not assess the health of Application resources by default. Without this check
+    # an app-of-apps cannot wait on sync waves: wave 2 would start as soon as wave 1 objects exist,
+    # not when they are Healthy. This is the check from the Argo CD documentation.
+    resource.customizations.health.argoproj.io_Application: |
+      hs = {}
+      hs.status = "Progressing"
+      hs.message = ""
+      if obj.status ~= nil then
+        if obj.status.health ~= nil then
+          hs.status = obj.status.health.status
+          if obj.status.health.message ~= nil then
+            hs.message = obj.status.health.message
+          end
+        end
+      end
+      return hs
+
+dex:
+  # No SSO for the starter; log in with the initial admin password. Enable Dex or OIDC for real use.
+  enabled: false
